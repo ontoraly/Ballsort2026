@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>বল সর্ট</title>
+    <style>
+        :root { --ball-size: 40px; --tube-width: 60px; --tube-height: 240px; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+        body { background: linear-gradient(-45deg, #020617, #0f172a, #1e293b, #334155, #0f172a, #475569); background-size: 400% 400%; animation: gradientBG 25s ease infinite; color: #e2e8f0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 10px; overflow-x: hidden; text-shadow: 1px 1px 3px rgba(0,0,0,.5); }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        .container { max-width: 100%; width: 100%; text-align: center; position: relative; z-index: 10; }
+        .banner-ad { width: 100%; max-width: 320px; height: 50px; margin: 0 auto 15px; display: flex; justify-content: center; align-items: center; background: rgba(255,255,255,.05); border-radius: 10px; overflow: hidden; }
+        .game-info { display: flex; justify-content: space-between; width: 100%; max-width: 500px; margin: 0 auto 15px; background: rgba(148, 163, 184, 0.1); padding: 12px; border-radius: 15px; }
+        .info-item h3 { font-size: 0.8rem; color: #94a3b8; margin-bottom: 5px; }
+        .info-item p { font-size: 1.3rem; font-weight: 700; color: #f1f5f9; }
+        #totalScore { color: #f59e0b; }
+        .timer-container { background: rgba(239, 68, 68, 0.2); padding: 8px 15px; border-radius: 10px; margin: 10px auto; max-width: 300px; display: none; }
+        .timer-container.active { display: block; }
+        .timer-text { font-size: 1rem; color: #f87171; font-weight: 700; }
+        .timer-value { font-size: 1.4rem; color: #fef3c7; font-weight: 700; }
+        .game-area { position: relative; z-index: 10; }
+        .tubes-container { display: flex; justify-content: center; flex-wrap: wrap; gap: 15px; padding: 15px; min-height: 280px; position: relative; z-index: 10; }
+        .tube { width: var(--tube-width); height: var(--tube-height); background: rgba(0,0,0,.2); border: 3px solid rgba(255,255,255,.15); border-bottom-left-radius: 35px; border-bottom-right-radius: 35px; border-top: none; display: flex; flex-direction: column-reverse; align-items: center; padding: 10px 0; cursor: pointer; transition: all .3s ease; position: relative; box-shadow: inset 0 0 15px rgba(0,0,0,.5); }
+        .tube::before { content: ''; position: absolute; top: -10px; left: -3px; right: -3px; height: 10px; background: rgba(255,255,255,.1); border: 3px solid rgba(255,255,255,.15); border-bottom: none; border-radius: 10px 10px 0 0; }
+        .tube.selected { transform: translateY(-15px) scale(1.05); box-shadow: 0 10px 30px rgba(56, 189, 248, 0.5); border-color: #38bdf8; }
+        .tube.completed { animation: tubeComplete 1s ease-in-out; border-color: #10b981; }
+        .tube.completed::after { content: '✓'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 3rem; color: rgba(255,255,255,.3); animation: checkmarkPop .8s ease-out; }
+        @keyframes tubeComplete { 0% { transform: scale(1); box-shadow: inset 0 0 15px rgba(0,0,0,.5); } 50% { transform: scale(1.1); box-shadow: 0 0 40px rgba(16, 185, 129, 0.6); } 100% { transform: scale(1); box-shadow: inset 0 0 20px rgba(16, 185, 129, 0.4); } }
+        @keyframes checkmarkPop { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.5) rotate(-180deg); } 70% { opacity: 1; transform: translate(-50%,-50%) scale(1.2) rotate(10deg); } 100% { opacity: 1; transform: translate(-50%,-50%) scale(1) rotate(0); } }
+        .ball { width: var(--ball-size); height: var(--ball-size); border-radius: 50%; margin: 2px 0; transition: transform .2s ease; flex-shrink: 0; box-shadow: inset -5px -5px 12px rgba(0,0,0,.4), 0 4px 8px rgba(0,0,0,.3); position: relative; border: 2px solid rgba(255,255,255,.1); }
+        .ball::after { content: ''; position: absolute; top: 5px; left: 10px; width: 20px; height: 10px; background: rgba(255,255,255,.5); border-radius: 50%; transform: rotate(-30deg); filter: blur(1px); }
+        .flying-ball { position: absolute; z-index: 100; pointer-events: none; transition: all .4s cubic-bezier(.5, 0, .5, 1.5); box-shadow: inset -5px -5px 12px rgba(0,0,0,.4), 0 6px 12px rgba(0,0,0,.4); border: 2px solid rgba(255,255,255,.2); }
+        .controls { display: flex; flex-direction: column; gap: 10px; margin-top: 15px; justify-content: center; position: relative; z-index: 10; align-items: center; }
+        button { padding: 12px 25px; font-size: 1rem; background: linear-gradient(45deg, #38bdf8, #818cf8); color: #fff; border: none; border-radius: 50px; cursor: pointer; transition: all .3s ease; box-shadow: 0 5px 15px rgba(0,0,0,.3); font-weight: 700; border: 1px solid rgba(255,255,255,.1); width: 200px; }
+        button:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(129, 140, 248, 0.4); }
+        button:active { transform: translateY(-1px); }
+        button:disabled { background: #475569; cursor: not-allowed; transform: none; box-shadow: none; opacity: .6; }
+        #claimPrizeBtn { background: linear-gradient(45deg, #10b981, #34d399); margin-top: 10px; display: none; }
+        #claimPrizeBtn:hover { box-shadow: 0 8px 20px rgba(16, 185, 129, 0.4); }
+        #hintBtn { background: linear-gradient(45deg, #f59e0b, #fbbf24); }
+        #hintBtn:hover { box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4); }
+        #newGameBtn { background: linear-gradient(45deg, #ef4444, #f87171); display: none; }
+        #newGameBtn:hover { box-shadow: 0 8px 20px rgba(239, 68, 68, 0.4); }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.85); display: flex; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(10px); text-align: center; }
+        .modal-content { background: rgba(30, 41, 59, 0.95); padding: 25px; border-radius: 20px; animation: modalSlideIn .5s ease-out; border: 1px solid rgba(255,255,255,.2); position: relative; z-index: 1001; max-width: 400px; width: 90%; box-shadow: 0 20px 60px rgba(0,0,0,.5); backdrop-filter: blur(20px); }
+        @keyframes modalSlideIn { from { opacity: 0; transform: translateY(-50px) scale(.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .modal-content h2 { font-size: 2rem; margin-bottom: 15px; background: linear-gradient(45deg, #34d399, #10b981); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .win-stats { margin-bottom: 20px; font-size: 1.1rem; line-height: 1.6; background: rgba(255,255,255,.05); padding: 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); }
+        .stat-item { display: flex; justify-content: space-between; margin-bottom: 8px; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+        .stat-value { color: #f59e0b; font-weight: 700; }
+        #winMessage { display: none; }
+        
+        /* Audio Controls Container */
+        .audio-controls { position: fixed; top: 15px; right: 15px; z-index: 100; display: flex; align-items: center; gap: 10px; background: rgba(148, 163, 184, 0.2); padding: 5px 10px; border-radius: 50px; }
+        #sound-toggle { position: static; width: auto; height: auto; padding: 8px; background: transparent; }
+        #volumeSlider { -webkit-appearance: none; appearance: none; width: 80px; height: 5px; background: rgba(0,0,0,0.3); border-radius: 5px; outline: none; transition: opacity .2s; cursor: pointer;}
+        #volumeSlider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; background: #f1f5f9; border-radius: 50%; border: 2px solid #818cf8; box-shadow: 0 0 5px #818cf8;}
+        #volumeSlider::-moz-range-thumb { width: 18px; height: 18px; background: #f1f5f9; border-radius: 50%; border: 2px solid #818cf8; box-shadow: 0 0 5px #818cf8; }
+
+        .prize-info { background: linear-gradient(45deg, #f59e0b, #fbbf24); color: #1e293b; padding: 12px; border-radius: 12px; margin: 12px 0; font-weight: 700; border: 2px solid rgba(255,255,255,.3); }
+        .whatsapp-info { background: #25d366; color: #fff; padding: 12px; border-radius: 12px; margin: 12px 0; font-weight: 700; border: 2px solid rgba(255,255,255,.3); }
+        .whatsapp-number { font-size: 1.2rem; margin: 8px 0; padding: 10px; background: rgba(255,255,255,.1); border-radius: 10px; border: 2px solid #25d366; font-weight: 700; }
+        .hint-clue { position: absolute; background: rgba(245,158,11,.9); color: #1e293b; padding: 6px 12px; border-radius: 15px; font-size: .8rem; font-weight: 700; z-index: 200; animation: hintPulse 1s infinite; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+        @keyframes hintPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        .bonus-text { background: linear-gradient(45deg, #f59e0b, #fbbf24); color: #1e293b; padding: 8px 16px; border-radius: 8px; font-weight: 700; margin: 8px 0; border: 2px solid rgba(255,255,255,.3); box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+        .tube-complete-animation { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2.5rem; color: #10b981; animation: tubeCompleteText 1.5s ease-out; pointer-events: none; z-index: 50; text-shadow: 0 0 20px rgba(16, 185, 129, 0.8); }
+        @keyframes tubeCompleteText { 0% { opacity: 0; transform: translate(-50%,-50%) scale(.5); } 50% { opacity: 1; transform: translate(-50%,-50%) scale(1.3); } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1); } }
+        .winning-animation { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; display: none; }
+        .confetti { position: absolute; width: 8px; height: 16px; background: #f00; top: -20px; animation: fall linear forwards; border-radius: 2px; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(360deg); } }
+        .firework { position: absolute; width: 4px; height: 4px; border-radius: 50%; animation: explode 1s ease-out forwards; z-index: 5; }
+        @keyframes explode { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(20); opacity: 0; } }
+        .celebration-text { position: absolute; font-size: 2rem; font-weight: 700; color: #f59e0b; text-shadow: 0 0 10px rgba(245, 158, 11, 0.8); animation: bounce 2s infinite; z-index: 5; pointer-events: none; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        .floating-ball { position: absolute; width: 25px; height: 25px; border-radius: 50%; animation: float 3s ease-in-out infinite; z-index: 5; box-shadow: 0 4px 12px rgba(0,0,0,.3); }
+        @keyframes float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-15px) rotate(180deg); } }
+        .sparkle { position: absolute; width: 6px; height: 6px; background: gold; border-radius: 50%; animation: sparkle 1.5s ease-out infinite; z-index: 5; }
+        @keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(0); } 50% { opacity: 1; transform: scale(1); } }
+        .ad-placeholder { display: flex; justify-content: center; align-items: center; background: rgba(255,255,255,.1); color: #94a3b8; font-size: 14px; border-radius: 8px; height: 100%; width: 100%; }
+    </style>
+</head>
+<body>
+    <audio id="bgMusic" loop>
+        <source src="https://files.catbox.moe/amhybn.mp3" type="audio/mpeg">
+    </audio>
+
+    <div class="container">
+        <div class="banner-ad">
+            <div id="adContainer">
+                <script type="text/javascript">
+                    atOptions = { 'key' : '9fb5e1f1ad86bab50176626ba4b45859', 'format' : 'iframe', 'height' : 50, 'width' : 320, 'params' : {} };
+                </script>
+                <script type="text/javascript" src="//www.highperformanceformat.com/9fb5e1f1ad86bab50176626ba4b45859/invoke.js"></script>
+            </div>
+        </div>
+        <div class="game-info">
+            <div class="info-item"><h3>লেভেল</h3><p id="level">1</p></div>
+            <div class="info-item"><h3>চাল</h3><p id="moves">0</p></div>
+            <div class="info-item"><h3>পয়েন্ট</h3><p id="totalScore">0</p></div>
+        </div>
+        <div class="timer-container" id="timerContainer">
+            <div class="timer-text">টাইম রিমেইনিং:</div>
+            <div class="timer-value" id="timerValue">60</div>
+        </div>
+        <div class="game-area">
+            <div class="tubes-container" id="tubesContainer"></div>
+        </div>
+        <div class="controls">
+            <button id="restartBtn">🔄 রিস্টার্ট</button>
+            <button id="hintBtn">💡 ক্লু পান (২৫ পয়েন্ট)</button>
+            <button id="newGameBtn" disabled>🔒 নতুন গেম</button>
+            <button id="claimPrizeBtn" onclick="claimPrize()">🏆 প্রাইজ ক্লেইম করুন</button>
+        </div>
+    </div>
+    
+    <div class="audio-controls">
+        <button id="sound-toggle">🔊</button>
+        <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.3">
+    </div>
+    
+    <div class="winning-animation" id="winningAnimation"></div>
+    
+    <div class="modal" id="startMessage">
+        <div class="modal-content">
+            <h2>বল সর্ট পাজলে স্বাগতম!</h2>
+            <p style="margin-bottom:12px;color:#94a3b8;line-height:1.5">⚡ দ্রুত সমাধান করুন, বেশি পয়েন্ট পান!<br>💡 ক্লু নিতে ২৫ পয়েন্ট খরচ</p>
+            <div class="bonus-text">🎁 ৪৫০০ পয়েন্ট কালেক্ট করলেই ১০ টাকা উপহার!</div>
+            <button id="startBtn" style="margin-top:15px">খেলা শুরু করুন</button>
+        </div>
+    </div>
+    
+    <div class="modal" id="winMessage">
+        <div class="modal-content">
+            <h2>🎉 অভিনন্দন! 🎉</h2>
+            <div id="winStats" class="win-stats"></div>
+            <button id="nextLevelBtn">পরবর্তী লেভেল</button>
+        </div>
+    </div>
+    
+    <div class="modal" id="timeUpMessage" style="display:none">
+        <div class="modal-content">
+            <h2 style="color:#ef4444">⏰ সময় শেষ!</h2>
+            <p style="margin-bottom:15px;color:#94a3b8;line-height:1.5">দুঃখিত, সময়ের মধ্যে লেভেলটি সম্পন্ন করতে পারেননি।</p>
+            <button onclick="restartLevel()">🔄 লেভেল আবার চেষ্টা করুন</button>
+        </div>
+    </div>
+
+    <div class="modal" id="prizeMessage" style="display:none">
+        <div class="modal-content">
+            <h2 style="color:#f59e0b">🎊 অভিনন্দন! 🎊</h2>
+            <div class="prize-info">আপনার উইনিং ১০ টাকা জিতেছেন!</div>
+            <div class="whatsapp-info">📞 প্রাইজ ক্লেইম করতে নিচের হোয়াটসঅ্যাপ নাম্বারে যোগাযোগ করুন:</div>
+            <div class="whatsapp-number">📱 01969837905</div>
+            <p style="margin:12px 0;color:#94a3b8;line-height:1.5">এই নাম্বারে হোয়াটসঅ্যাপে "বল সর্ট গেম প্রাইজ" লিখে মেসেজ দিন</p>
+            <button onclick="closePrizeMessage()">ঠিক আছে</button>
+        </div>
+    </div>
+
+<script>
+class SoundManager {
+    constructor() {
+        this.audioContext = null;
+        this.isMuted = false;
+        this.init();
+    }
+    init() {
+        try {
+            this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        } catch(e) {
+            console.log("Web Audio API সাপোর্ট করে না");
+        }
+    }
+    createTone(frequency, duration, volume = 0.1) {
+        if (!this.audioContext || this.isMuted) return;
+        const oscillator = this.audioContext.createOscillator();
+        const gainNode = this.audioContext.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(this.audioContext.destination);
+        oscillator.frequency.value = frequency;
+        oscillator.type = "sine";
+        gainNode.gain.setValueAtTime(0, this.audioContext.currentTime);
+        gainNode.gain.linearRampToValueAtTime(volume, this.audioContext.currentTime + 0.01);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, this.audioContext.currentTime + duration);
+        oscillator.start(this.audioContext.currentTime);
+        oscillator.stop(this.audioContext.currentTime + duration);
+    }
+    playMoveSound() { this.createTone(800, 0.15, 0.3); }
+    playSelectSound() { this.createTone(600, 0.1, 0.25); }
+    playCompleteSound() {
+        this.createTone(1200, 0.4, 0.4);
+        setTimeout(() => this.createTone(1400, 0.3, 0.3), 150);
+    }
+    playWinSound() {
+        const notes = [523, 659, 784, 1047, 1318];
+        notes.forEach((note, index) => {
+            setTimeout(() => { this.createTone(note, 0.4, 0.4) }, 200 * index);
+        });
+    }
+    playTimeWarningSound() {
+        this.createTone(300, 0.5, 0.4);
+        setTimeout(() => this.createTone(250, 0.5, 0.4), 600);
+    }
+    playLevelUpSound() {
+        const notes = [784, 932, 1047];
+        notes.forEach((note, index) => {
+            setTimeout(() => { this.createTone(note, 0.3, 0.35) }, 150 * index);
+        });
+    }
+    toggleMute() {
+        this.isMuted = !this.isMuted;
+        return this.isMuted;
+    }
+}
+
+function loadAds() {
+    try {
+        const adContainer = document.getElementById('adContainer');
+        if (adContainer) {
+            setTimeout(() => {
+                if (adContainer.children.length <= 2) {
+                    const fallbackAd = document.createElement('div');
+                    fallbackAd.className = 'ad-placeholder';
+                    fallbackAd.innerHTML = '<div>এখানে বিজ্ঞাপন দেখানো হবে</div>';
+                    adContainer.appendChild(fallbackAd);
+                }
+            }, 2000);
+        }
+    } catch(error) {
+        console.log('এড লোড করতে সমস্যা:', error);
+    }
+}
+
+function showPopUnderAd() {
+    try {
+        const script = document.createElement('script');
+        script.type = 'text/javascript';
+        script.src = '//pl27821409.effectivegatecpm.com/91/12/e3/9112e30f65ec06a7399d01bb6dafb114.js';
+        document.body.appendChild(script);
+        setTimeout(() => { script.remove() }, 500);
+    } catch(error) {
+        console.log('পপআন্ড এড লোড করতে সমস্যা:', error);
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const tubesContainer = document.getElementById("tubesContainer");
+    const levelElement = document.getElementById("level");
+    const movesElement = document.getElementById("moves");
+    const totalScoreElement = document.getElementById("totalScore");
+    const restartBtn = document.getElementById("restartBtn");
+    const hintBtn = document.getElementById("hintBtn");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const soundToggle = document.getElementById("sound-toggle");
+    const volumeSlider = document.getElementById("volumeSlider");
+    const winningAnimation = document.getElementById("winningAnimation");
+    const claimPrizeBtn = document.getElementById("claimPrizeBtn");
+    const startMessage = document.getElementById("startMessage");
+    const startBtn = document.getElementById("startBtn");
+    const winMessage = document.getElementById("winMessage");
+    const winStats = document.getElementById("winStats");
+    const nextLevelBtn = document.getElementById("nextLevelBtn");
+    const prizeMessage = document.getElementById("prizeMessage");
+    const timeUpMessage = document.getElementById("timeUpMessage");
+    const timerContainer = document.getElementById("timerContainer");
+    const timerValue = document.getElementById("timerValue");
+    const bgMusic = document.getElementById("bgMusic");
+
+    const soundManager = new SoundManager();
+    let currentLevel = 1;
+    let moves = 0;
+    let totalScore = 0;
+    let tubes = [];
+    let selectedTube = null;
+    let moveHistory = [];
+    let isAnimating = false;
+    let isGameCompleted = false;
+    let isSpecialLevel = false;
+    let originalTubes = [];
+    let timerInterval = null;
+    let startTime = Date.now();
+
+    // Set initial volume for background music only
+    const initialVolume = volumeSlider.value;
+    bgMusic.volume = initialVolume;
+    
+    // Volume slider event listener - only for background music
+    volumeSlider.addEventListener('input', (event) => {
+        const newVolume = event.target.value;
+        bgMusic.volume = newVolume; // Only control background music volume
+    });
+
+    const MAX_LEVEL = 500;
+    const BALLS_PER_TUBE = 4;
+    const PRIZE_SCORE = 4500;
+    const COLORS = ["#e6194B", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#ffe119", "#fabed4", "#469990", "#dcbeff", "#9A6324", "#800000", "#aaffc3", "#808000"];
+
+    function isMilestoneLevel(level) { return level % 20 === 0; }
+
+    function getLevelConfig(level) {
+        const config = { numColors: 0, numEmptyTubes: 2 };
+        if (isMilestoneLevel(level)) {
+            const milestone = Math.floor(level / 20);
+            config.numColors = Math.min(5 + milestone, 9);
+            config.numEmptyTubes = Math.max(1, 3 - Math.floor(milestone / 3));
+        } else {
+            if (level <= 3) config.numColors = 3;
+            else if (level <= 8) config.numColors = 4;
+            else if (level <= 15) config.numColors = 5;
+            else if (level <= 25) config.numColors = 6;
+            else if (level <= 40) config.numColors = 7;
+            else if (level <= 60) { config.numColors = 8; config.numEmptyTubes = 1; }
+            else { config.numColors = 9 + Math.floor((level - 61) / 20); config.numEmptyTubes = 1; }
+        }
+        config.numColors = Math.min(config.numColors, COLORS.length);
+        config.numTubes = config.numColors + config.numEmptyTubes;
+        config.shuffleMoves = isMilestoneLevel(level) ? Math.min(25 + 3 * Math.floor(level / 20), 40) : Math.min(12 + 2 * level, 55);
+        return config;
+    }
+
+    function generateLevel(level) {
+        const config = getLevelConfig(level);
+        const colors = COLORS.slice(0, config.numColors);
+        let tubes = colors.map(color => Array(BALLS_PER_TUBE).fill(color));
+        for (let i = 0; i < config.numEmptyTubes; i++) { tubes.push([]); }
+        let shuffledTubes = JSON.parse(JSON.stringify(tubes));
+        let lastMove = { from: -1, to: -1 };
+        const maxShuffleMoves = Math.min(config.shuffleMoves, 45);
+        for (let i = 0; i < maxShuffleMoves; i++) {
+            const fromTubes = shuffledTubes.map((tube, index) => tube.length > 0 ? index : -1).filter(index => index !== -1);
+            const toTubes = shuffledTubes.map((tube, index) => tube.length < BALLS_PER_TUBE ? index : -1).filter(index => index !== -1);
+            let fromIndex, toIndex, attempts = 0;
+            do {
+                fromIndex = fromTubes[Math.floor(Math.random() * fromTubes.length)];
+                toIndex = toTubes[Math.floor(Math.random() * toTubes.length)];
+                attempts++;
+            } while ((fromIndex === toIndex || (fromIndex === lastMove.to && toIndex === lastMove.from)) && attempts < 25);
+            if (fromIndex !== toIndex) {
+                const ball = shuffledTubes[fromIndex].pop();
+                shuffledTubes[toIndex].push(ball);
+                lastMove = { from: fromIndex, to: toIndex };
+            }
+        }
+        return shuffledTubes;
+    }
+
+    function startLevel(level) {
+        currentLevel = level;
+        moves = 0;
+        startTime = Date.now();
+        moveHistory = [];
+        selectedTube = null;
+        isGameCompleted = false;
+        isAnimating = false;
+        isSpecialLevel = isMilestoneLevel(currentLevel);
+        timerContainer.classList.toggle("active", isSpecialLevel);
+        tubes = generateLevel(currentLevel);
+        originalTubes = JSON.parse(JSON.stringify(tubes));
+        renderTubes();
+        updateUI();
+        updateNewGameButton();
+        updatePrizeButton();
+        if (isSpecialLevel) { startTimer(); }
+    }
+
+    function updateNewGameButton() {
+        if (currentLevel >= MAX_LEVEL) {
+            newGameBtn.disabled = false;
+            newGameBtn.style.display = "block";
+            newGameBtn.innerHTML = "🆕 নতুন গেম";
+        } else {
+            newGameBtn.disabled = true;
+            newGameBtn.style.display = "none";
+        }
+    }
+
+    function updatePrizeButton() {
+        if (totalScore >= PRIZE_SCORE) {
+            claimPrizeBtn.style.display = "block";
+        } else {
+            claimPrizeBtn.style.display = "none";
+        }
+    }
+
+    window.claimPrize = function() { prizeMessage.style.display = "flex"; };
+    window.closePrizeMessage = function() { prizeMessage.style.display = "none"; };
+    window.restartLevel = function() {
+        timeUpMessage.style.display = "none";
+        clearInterval(timerInterval);
+        startLevel(currentLevel);
+    };
+
+    function showTubeCompleteAnimation(tubeIndex) {
+        const animation = document.createElement("div");
+        animation.className = "tube-complete-animation";
+        animation.textContent = "সম্পূর্ণ!";
+        animation.style.color = "#10b981";
+        tubesContainer.children[tubeIndex].appendChild(animation);
+        setTimeout(() => { animation.remove(); }, 1500);
+        soundManager.playCompleteSound();
+    }
+
+    function renderTubes() {
+        tubesContainer.innerHTML = "";
+        tubes.forEach((tube, index) => {
+            const tubeElement = document.createElement("div");
+            tubeElement.className = "tube";
+            tubeElement.dataset.index = index;
+            const isComplete = tube.length === BALLS_PER_TUBE && tube.every(ball => ball === tube[0]);
+            if (isComplete) tubeElement.classList.add("completed");
+            if (index === selectedTube) tubeElement.classList.add("selected");
+            tube.forEach(color => {
+                const ball = document.createElement("div");
+                ball.className = "ball";
+                ball.style.background = `radial-gradient(circle at 30% 30%, ${lightenColor(color, 40)}, ${color})`;
+                tubeElement.appendChild(ball);
+            });
+            tubeElement.addEventListener("click", () => handleTubeClick(index));
+            tubesContainer.appendChild(tubeElement);
+        });
+    }
+
+    function updateUI() {
+        levelElement.textContent = currentLevel;
+        movesElement.textContent = moves;
+        totalScoreElement.textContent = totalScore;
+        localStorage.setItem("ballSortLevel", currentLevel);
+        localStorage.setItem("ballSortTotalScore", totalScore);
+    }
+
+    function lightenColor(color, percent) {
+        let r = parseInt(color.slice(1, 3), 16);
+        let g = parseInt(color.slice(3, 5), 16);
+        let b = parseInt(color.slice(5, 7), 16);
+        r = Math.min(255, r + Math.floor(r * (percent / 100)));
+        g = Math.min(255, g + Math.floor(g * (percent / 100)));
+        b = Math.min(255, b + Math.floor(b * (percent / 100)));
+        return `#${r.toString(16).padStart(2,"0")}${g.toString(16).padStart(2,"0")}${b.toString(16).padStart(2,"0")}`;
+    }
+
+    function handleTubeClick(tubeIndex) {
+        if (isAnimating || isGameCompleted) return;
+        const tube = tubes[tubeIndex];
+        if (selectedTube === null) {
+            if (tube.length > 0) {
+                selectedTube = tubeIndex;
+                soundManager.playSelectSound();
+            }
+        } else if (selectedTube === tubeIndex) {
+            selectedTube = null;
+        } else {
+            const fromTube = tubes[selectedTube];
+            const toTube = tubes[tubeIndex];
+            const ballColor = fromTube[fromTube.length - 1];
+            const isValidMove = toTube.length < BALLS_PER_TUBE && (toTube.length === 0 || toTube[toTube.length - 1] === ballColor);
+            if (isValidMove) {
+                moveHistory.push({ tubesState: JSON.parse(JSON.stringify(tubes)), moves: moves });
+                moves++;
+                const fromIndex = selectedTube;
+                selectedTube = null;
+                const ball = fromTube.pop();
+                animateBallMove(fromIndex, tubeIndex, ball, () => {
+                    toTube.push(ball);
+                    if (toTube.length === BALLS_PER_TUBE && toTube.every(ball => ball === toTube[0])) {
+                        showTubeCompleteAnimation(tubeIndex);
+                    }
+                    renderTubes();
+                    updateUI();
+                    soundManager.playMoveSound();
+                    checkGameCompletion();
+                });
+            } else {
+                selectedTube = null;
+            }
+        }
+        renderTubes();
+    }
+
+    function animateBallMove(fromIndex, toIndex, color, callback) {
+        isAnimating = true;
+        const fromTube = tubesContainer.children[fromIndex];
+        const toTube = tubesContainer.children[toIndex];
+        const flyingBall = document.createElement("div");
+        flyingBall.className = "ball flying-ball";
+        flyingBall.style.background = `radial-gradient(circle at 30% 30%, ${lightenColor(color, 40)}, ${color})`;
+        document.body.appendChild(flyingBall);
+        const fromRect = fromTube.getBoundingClientRect();
+        const toRect = toTube.getBoundingClientRect();
+        const ballSize = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--ball-size"));
+        const fromTop = fromRect.top + 10 + (BALLS_PER_TUBE - tubes[fromIndex].length - 1) * (ballSize + 2);
+        const fromLeft = fromRect.left + (fromRect.width - ballSize) / 2;
+        const toTop = toRect.top + 10 + (BALLS_PER_TUBE - tubes[toIndex].length - 1) * (ballSize + 2);
+        const toLeft = toRect.left + (toRect.width - ballSize) / 2;
+        flyingBall.style.top = `${fromTop}px`;
+        flyingBall.style.left = `${fromLeft}px`;
+        requestAnimationFrame(() => {
+            flyingBall.style.top = `${toTop}px`;
+            flyingBall.style.left = `${toLeft}px`;
+        });
+        flyingBall.addEventListener("transitionend", () => {
+            flyingBall.remove();
+            isAnimating = false;
+            callback();
+        }, { once: true });
+    }
+    
+    function createWinningAnimation(){
+        winningAnimation.innerHTML="";
+        winningAnimation.style.display="block";
+        for(let i=0;i<60;i++){const confetti=document.createElement("div");confetti.className="confetti";confetti.style.left=100*Math.random()+"vw";confetti.style.background=COLORS[Math.floor(Math.random()*COLORS.length)];confetti.style.animationDuration=3*Math.random()+2+"s";confetti.style.animationDelay=2*Math.random()+"s";winningAnimation.appendChild(confetti)}
+        for(let i=0;i<12;i++){const floatingBall=document.createElement("div");floatingBall.className="floating-ball";floatingBall.style.left=90*Math.random()+5+"vw";floatingBall.style.top=80*Math.random()+10+"vh";const color=COLORS[Math.floor(Math.random()*COLORS.length)];floatingBall.style.background=`radial-gradient(circle at 30% 30%, ${lightenColor(color,40)}, ${color})`;floatingBall.style.animationDelay=2*Math.random()+"s";winningAnimation.appendChild(floatingBall)}
+        for(let i=0;i<30;i++){const sparkle=document.createElement("div");sparkle.className="sparkle";sparkle.style.left=100*Math.random()+"vw";sparkle.style.top=100*Math.random()+"vh";sparkle.style.animationDelay=3*Math.random()+"s";winningAnimation.appendChild(sparkle)}
+        for(let i=0;i<8;i++){setTimeout(()=>{const firework=document.createElement("div");firework.className="firework";firework.style.left=80*Math.random()+10+"vw";firework.style.top=80*Math.random()+10+"vh";firework.style.background=COLORS[Math.floor(Math.random()*COLORS.length)];winningAnimation.appendChild(firework);setTimeout(()=>{firework.remove()},1000)},500*i)}
+        const celebrationTexts=["অভিনন্দন!","চমৎকার!","দারুণ!"];for(let i=0;i<3;i++){setTimeout(()=>{const text=document.createElement("div");text.className="celebration-text";text.textContent=celebrationTexts[Math.floor(Math.random()*celebrationTexts.length)];text.style.left=60*Math.random()+20+"vw";text.style.top=60*Math.random()+20+"vh";winningAnimation.appendChild(text);setTimeout(()=>{text.remove()},3000)},800*i)}
+    }
+
+    function checkGameCompletion() {
+        const isComplete = tubes.every(tube => tube.length === 0 || (tube.length === BALLS_PER_TUBE && tube.every(ball => ball === tube[0])));
+        if (isComplete && !isGameCompleted) {
+            isGameCompleted = true;
+            clearInterval(timerInterval);
+            const timeTaken = Math.round((Date.now() - startTime) / 1000);
+            const levelScore = calculateLevelScore(timeTaken, moves, isSpecialLevel);
+            totalScore += levelScore;
+            localStorage.setItem("ballSortTotalScore", totalScore);
+            showPopUnderAd();
+            setTimeout(() => {
+                createWinningAnimation();
+                soundManager.playWinSound();
+                winStats.innerHTML = `<div class="stat-item"><span>লেভেল স্কোর:</span><span class="stat-value">${levelScore} পয়েন্ট</span></div><div class="stat-item"><span>সময়:</span><span class="stat-value">${timeTaken} সেকেন্ড</span></div><div class="stat-item"><span>চাল:</span><span class="stat-value">${moves}</span></div><div class="stat-item"><span>মোট পয়েন্ট:</span><span class="stat-value">${totalScore}</span></div>${isSpecialLevel?'<div style="color: #f59e0b; margin-top: 10px;">🎯 স্পেশাল লেভেল বোনাস! 🎯</div>':""}`;
+                updatePrizeButton();
+                updateNewGameButton();
+                setTimeout(() => { winMessage.style.display = "flex" }, 1500);
+            }, 1000);
+        }
+    }
+
+    function calculateLevelScore(timeTaken, moves, isSpecialLevel) {
+        let baseScore = isSpecialLevel ? 15 : 8;
+        let timeBonus = 0;
+        if (timeTaken < 20) timeBonus = 2;
+        else if (timeTaken < 45) timeBonus = 1;
+        let movesBonus = 0;
+        if (moves < 15) movesBonus = 1;
+        return Math.min(baseScore + timeBonus + movesBonus, isSpecialLevel ? 15 : 8);
+    }
+
+    function restartLevel() {
+        moves = 0;
+        startTime = Date.now();
+        moveHistory = [];
+        selectedTube = null;
+        isGameCompleted = false;
+        tubes = JSON.parse(JSON.stringify(originalTubes));
+        renderTubes();
+        updateUI();
+        winningAnimation.style.display = "none";
+        winningAnimation.innerHTML = "";
+        if (isSpecialLevel) {
+            clearInterval(timerInterval);
+            startTimer();
+        }
+    }
+
+    function toggleSound() {
+        const isMuted = soundManager.toggleMute();
+        soundToggle.textContent = isMuted ? "🔇" : "🔊";
+        bgMusic.muted = isMuted;
+    }
+
+    function startGame() {
+        currentLevel = 1;
+        totalScore = 0;
+        moves = 0;
+        localStorage.removeItem("ballSortLevel");
+        localStorage.removeItem("ballSortTotalScore");
+        startLevel(currentLevel);
+        startMessage.style.display = "none";
+        
+        const playPromise = bgMusic.play();
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                console.log("ব্যাকগ্রাউন্ড মিউজিক শুরু হয়েছে");
+            }).catch(error => {
+                console.log("মিউজিক প্লে করতে সমস্যা, ব্যবহারকারীর ইন্টারঅ্যাকশন প্রয়োজন:", error);
+            });
+        }
+        loadAds();
+    }
+    
+    function startTimer() {
+        if(!isSpecialLevel) return;
+        let timeLeft = 60;
+        timerValue.textContent = timeLeft;
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timerValue.textContent = timeLeft;
+            if (timeLeft <= 10) {
+                soundManager.playTimeWarningSound();
+                timerValue.style.color = "#ef4444";
+            }
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                timeUpMessage.style.display = "flex";
+            }
+        }, 1000);
+    }
+
+    function useHint(){
+        if(totalScore < 25){ alert("ক্লু নিতে আপনার কমপক্ষে ২৫ পয়েন্ট প্রয়োজন!"); return; }
+        totalScore -= 25;
+        updateUI();
+        updatePrizeButton();
+        let completedTubes = 0;
+        const maxTubesToComplete = Math.floor(2 * Math.random()) + 1;
+        for(let i=0; i<tubes.length && completedTubes < maxTubesToComplete; i++){
+            if(tubes[i].length === BALLS_PER_TUBE && tubes[i].every(ball => ball === tubes[i][0])) continue;
+            const ballColor = tubes[i][0];
+            if(ballColor && tubes[i].length > 0){
+                for(let j=0; j<tubes.length; j++){
+                    if(i !== j && tubes[j].length > 0 && tubes[j][tubes[j].length - 1] === ballColor){
+                        while(tubes[j].length > 0 && tubes[j][tubes[j].length - 1] === ballColor && tubes[i].length < BALLS_PER_TUBE){
+                            tubes[i].push(tubes[j].pop());
+                        }
+                        if(tubes[i].length === BALLS_PER_TUBE && tubes[i].every(ball => ball === ballColor)){
+                            showTubeCompleteAnimation(i);
+                            completedTubes++;
+                            break;
+                        }
+                    }
+                }
+                if(completedTubes < maxTubesToComplete){
+                    for(let j=0; j<tubes.length; j++){
+                        if(i !== j && tubes[j].length === 0){
+                            const ballsToMove = Math.min(2, tubes[i].length);
+                            for(let k=0; k<ballsToMove; k++){
+                                if(tubes[i].length > 0){
+                                    tubes[j].push(tubes[i].pop());
+                                }
+                            }
+                            completedTubes++;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        renderTubes();
+        updateUI();
+        if(completedTubes > 0){
+            alert(`ক্লু ব্যবহার করে ${completedTubes} টি মুভ সম্পন্ন হয়েছে!`);
+        } else {
+            alert("কোনো মুভ খুঁজে পাওয়া যায়নি! আপনার পয়েন্ট ফেরত দেওয়া হয়েছে।");
+            totalScore += 25;
+            updateUI();
+        }
+    }
+
+    function startNewGame() {
+        if (currentLevel < MAX_LEVEL) {
+            alert(`নতুন গেম শুরু করতে ${MAX_LEVEL} লেভেল সম্পূর্ণ করতে হবে!`);
+        } else {
+            currentLevel = 1;
+            totalScore = 0;
+            moves = 0;
+            localStorage.removeItem("ballSortLevel");
+            localStorage.removeItem("ballSortTotalScore");
+            startLevel(currentLevel);
+            winMessage.style.display = "none";
+            winningAnimation.style.display = "none";
+            alert("নতুন গেম শুরু হয়েছে! সব ডেটা রিসেট করা হয়েছে।");
+        }
+    }
+
+    function goToNextLevel() {
+        currentLevel++;
+        if (currentLevel > MAX_LEVEL) {
+            alert("অভিনন্দন! আপনি সব লেভেল শেষ করেছেন! এখন আপনি নতুন গেম শুরু করতে পারেন।");
+            currentLevel = MAX_LEVEL;
+        }
+        localStorage.setItem("ballSortLevel", currentLevel);
+        winMessage.style.display = "none";
+        winningAnimation.style.display = "none";
+        winningAnimation.innerHTML = "";
+        startLevel(currentLevel);
+        soundManager.playLevelUpSound();
+    }
+
+    function initAudioInteraction() {
+        if (soundManager.audioContext && soundManager.audioContext.state === "suspended") {
+            soundManager.audioContext.resume();
+        }
+        if (bgMusic.paused && !soundManager.isMuted) {
+            bgMusic.play().catch(e => console.log("মিউজিক প্লে করতে ইন্টারঅ্যাকশন প্রয়োজন:", e));
+        }
+    }
+    
+    restartBtn.addEventListener("click", restartLevel);
+    hintBtn.addEventListener("click", useHint);
+    newGameBtn.addEventListener("click", startNewGame);
+    nextLevelBtn.addEventListener("click", goToNextLevel);
+    soundToggle.addEventListener("click", toggleSound);
+
+    // This listener will attempt to start audio on the first user interaction.
+    document.addEventListener("click", initAudioInteraction, { once: true });
+    document.addEventListener("touchstart", initAudioInteraction, { once: true });
+    
+    const savedLevel = localStorage.getItem("ballSortLevel");
+    const savedScore = localStorage.getItem("ballSortTotalScore");
+    
+    if (savedLevel && savedScore) {
+        currentLevel = parseInt(savedLevel, 10);
+        totalScore = parseInt(savedScore, 10);
+        startMessage.style.display = "none";
+        startLevel(currentLevel);
+        loadAds();
+        console.log("Game loaded from save. Music will play on first user interaction.");
+    } else {
+        startMessage.style.display = "flex";
+        startBtn.addEventListener("click", startGame);
+    }
+});
+</script>
+</body>
+</html>
